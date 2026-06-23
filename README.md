@@ -321,7 +321,96 @@ Short URLs are accessible only to authenticated users.
 
 Unauthenticated users are redirected to the login page.
 
+
+## Event-Driven Architecture
+
+The invitation workflow follows an event-driven approach to decouple business logic from notification logic.
+
+Flow:
+
+```text
+InvitationService
+      ↓
+Invitation Created
+      ↓
+InvitationCreated Event
+      ↓
+SendInvitationEmail Listener
+      ↓
+InvitationMail
+      ↓
+SMTP Provider
+```
+
+Benefits:
+
+* Loose coupling between business operations and notifications
+* Improved maintainability
+* Easier future expansion (SMS, Slack, Push Notifications)
+* Supports queue-based processing without modifying business logic
+
 ---
+
+## Email Notifications
+
+When an invitation is successfully created, an `InvitationCreated` event is dispatched.
+
+A dedicated listener (`SendInvitationEmail`) listens for the event and sends an email using Laravel Mailables.
+
+Components:
+
+* InvitationCreated (Event)
+* SendInvitationEmail (Listener)
+* InvitationMail (Mailable)
+* Blade Email Template
+
+This design keeps email delivery separate from core invitation business logic.
+## Additional Environment Configuration
+
+The application requires configuration for database, mail services, and queue processing.
+
+### Mail Configuration
+
+Update the following mail settings in `.env`:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=2525
+MAIL_USERNAME=your_mailtrap_username
+MAIL_PASSWORD=your_mailtrap_password
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=no-reply@example.com
+MAIL_FROM_NAME="${APP_NAME}"
+```
+
+### Queue Configuration
+
+For future asynchronous processing support:
+
+```env
+QUEUE_CONNECTION=database
+```
+
+Generate queue tables:
+
+```bash
+php artisan queue:table
+php artisan migrate
+```
+
+Run queue worker:
+
+```bash
+php artisan queue:work
+```
+
+> Note: Queue support has been configured for future scalability, although invitation emails are currently sent synchronously through Laravel Events and Listeners.
+
+
+
+---
+
 
 # Project Structure
 
@@ -329,30 +418,90 @@ Unauthenticated users are redirected to the login page.
 app
 ├── Contracts
 │   └── Repositories
+│       ├── CompanyRepositoryInterface.php
+│       ├── InvitationRepositoryInterface.php
+│       ├── ShortUrlRepositoryInterface.php
+│       └── UserRepositoryInterface.php
+│
 ├── DTOs
+│   ├── CreateCompanyDTO.php
+│   ├── CreateShortUrlDTO.php
+│   └── InviteUserDTO.php
+│
+├── Events
+│   └── InvitationCreated.php
+│
+├── Listeners
+│   └── SendInvitationEmail.php
+│
+├── Mail
+│   └── InvitationMail.php
+│
 ├── Services
+│   ├── AuthService.php
+│   ├── CompanyService.php
+│   ├── InvitationService.php
+│   └── ShortUrlService.php
+│
 ├── Repositories
+│   ├── CompanyRepository.php
+│   ├── InvitationRepository.php
+│   ├── ShortUrlRepository.php
+│   └── UserRepository.php
+│
 ├── Http
 │   ├── Controllers
+│   │   ├── AuthController.php
+│   │   ├── DashboardController.php
+│   │   ├── SuperAdminController.php
+│   │   ├── AdminController.php
+│   │   ├── MemberController.php
+│   │   ├── ShortUrlController.php
+│   │   └── InvitationController.php
+│   │
 │   ├── Requests
+│   │   ├── LoginRequest.php
+│   │   ├── CreateCompanyRequest.php
+│   │   ├── SendInvitationRequest.php
+│   │   └── StoreShortUrlRequest.php
+│   │
 │   └── Middleware
+│       └── RoleMiddleware.php
+│
 ├── Models
+│   ├── User.php
+│   ├── Company.php
+│   ├── Invitation.php
+│   └── ShortUrl.php
+│
 └── Providers
+    └── AppServiceProvider.php
 
 database
+├── factories
 ├── migrations
-├── seeders
-└── factories
+└── seeders
+
+resources
+├── views
+│   ├── auth
+│   ├── admin
+│   ├── member
+│   ├── superadmin
+│   └── emails
+│       └── invitation.blade.php
 
 routes
 └── web.php
 
-resources
-└── views
-
 tests
 └── Feature
+    ├── AuthTest.php
+    ├── InvitationTest.php
+    ├── RoleAccessTest.php
+    └── ShortUrlTest.php
 ```
+
 
 ---
 
